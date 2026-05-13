@@ -1,0 +1,1249 @@
+openapi: 3.0.3
+info:
+  title: LinkedIn Analytics API
+  version: 1.0.0
+  description: |
+    OpenAPI 3.1 specification for the LinkedIn-only subset of the
+    `linkedin-analysis` Next.js API. Wrapped by `analytics-cli`.
+
+    This spec deliberately omits the `platform` query parameter — the CLI is
+    LinkedIn-only and the backend defaults to `linkedin` when `platform` is
+    absent (see `src/schemas/query.schema.ts`).
+
+    Auth: `Authorization: Bearer <API_SECRET_TOKEN>`. The server also accepts
+    `X-API-Key`, but the CLI standardizes on Bearer.
+
+servers:
+  - url: '{baseUrl}'
+    description: Configurable backend
+    variables:
+      baseUrl:
+        default: http://localhost:3000
+        description: Base URL of the linkedin-analysis Next.js app
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Companies
+    description: Company resource endpoints
+  - name: People
+    description: Person resource endpoints
+  - name: Posts
+    description: Post resource endpoints
+  - name: 'Analytics:Summary'
+    description: Aggregate summary metrics
+  - name: 'Analytics:Cadence'
+    description: Posting cadence (hourly / day-of-week / monthly)
+  - name: 'Analytics:Categories'
+    description: Category breakdown / over-time / performance
+  - name: 'Analytics:Media'
+    description: Media-type performance / over-time
+  - name: 'Analytics:Team'
+    description: Team-level performance / coordination / per-post
+  - name: 'Analytics:Trends'
+    description: Company trends over time
+  - name: 'Analytics:Person'
+    description: Person-vs-peers comparative analytics
+  - name: 'Analytics:Competitive'
+    description: Competitive analytics (primaryCompany vs competitors)
+
+paths:
+  /api/companies:
+    get:
+      tags: [Companies]
+      operationId: ListCompanies
+      summary: List all companies enriched with post / repost / scrape counts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Company'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/companies/{id}:
+    get:
+      tags: [Companies]
+      operationId: GetCompanyById
+      summary: Get a single company by id (with embedded people)
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Company' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/people:
+    get:
+      tags: [People]
+      operationId: ListPeople
+      summary: List people; optionally filtered by companyId
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Person' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/people/{id}:
+    get:
+      tags: [People]
+      operationId: GetPersonById
+      summary: Get a single person by id
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/posts:
+    get:
+      tags: [Posts]
+      operationId: ListPosts
+      summary: List posts with rich filtering, pagination, and sorting
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/MediaType'
+        - $ref: '#/components/parameters/DayOfWeek'
+        - $ref: '#/components/parameters/Timezone'
+        - $ref: '#/components/parameters/IsClassified'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+        - $ref: '#/components/parameters/IncludeReshares'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/SortBy'
+        - $ref: '#/components/parameters/SortDir'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostListResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/posts/{id}:
+    get:
+      tags: [Posts]
+      operationId: GetPostById
+      summary: Get a single post by id
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/analytics/summary-stats:
+    get:
+      tags: ['Analytics:Summary']
+      operationId: GetSummaryStats
+      summary: Aggregate summary metrics (totals, averages, engagement)
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SummaryStatsResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/cadence-hourly:
+    get:
+      tags: ['Analytics:Cadence']
+      operationId: GetCadenceHourly
+      summary: Hour-of-day x day-of-week heatmap counts
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/Timezone'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CadenceHourlyResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/cadence-day-of-week:
+    get:
+      tags: ['Analytics:Cadence']
+      operationId: GetCadenceDayOfWeek
+      summary: Day-of-week post counts
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/Timezone'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CadenceDayOfWeekResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/cadence-monthly:
+    get:
+      tags: ['Analytics:Cadence']
+      operationId: GetCadenceMonthly
+      summary: Monthly post-count series
+      description: |
+        Quirks: only honors **singular `companyId`** (not `companyIds`).
+        Does **not** honor `onlyReposts`.
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IncludeReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CadenceMonthlyResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/category-breakdown:
+    get:
+      tags: ['Analytics:Categories']
+      operationId: GetCategoryBreakdown
+      summary: Category distribution (pie-chart counts) + unclassified count
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryBreakdownResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/category-over-time:
+    get:
+      tags: ['Analytics:Categories']
+      operationId: GetCategoryOverTime
+      summary: Stacked time-series of category mix
+      description: Default aggregation is `daily`.
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/Aggregation'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryOverTimeResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/category-performance:
+    get:
+      tags: ['Analytics:Categories']
+      operationId: GetCategoryPerformance
+      summary: Per-category engagement metrics (mean / median / robust mean)
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryPerformanceResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/company-trends:
+    get:
+      tags: ['Analytics:Trends']
+      operationId: GetCompanyTrends
+      summary: Trend series across companies / people
+      description: |
+        Default aggregation is `monthly`. `source` defaults to `company` for this
+        route only. Honors `companyIds` and `personIds` (multi only — singular
+        `companyId`/`personId` not honored). Does not honor `onlyReposts`.
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - $ref: '#/components/parameters/Aggregation'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/IncludeReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/media-type-performance:
+    get:
+      tags: ['Analytics:Media']
+      operationId: GetMediaTypePerformance
+      summary: Per-media-type engagement metrics
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/Granular'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/media-type-over-time:
+    get:
+      tags: ['Analytics:Media']
+      operationId: GetMediaTypeOverTime
+      summary: Media-type mix as a stacked time series
+      description: Default aggregation is `daily`.
+      parameters:
+        - $ref: '#/components/parameters/CompanyIds'
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/PersonId'
+        - $ref: '#/components/parameters/Source'
+        - $ref: '#/components/parameters/Aggregation'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/team-performance:
+    get:
+      tags: ['Analytics:Team']
+      operationId: GetTeamPerformance
+      summary: Team / cohort performance over time
+      description: |
+        Requires either `companyId` or `personIds` — otherwise 400. Default
+        aggregation is `monthly`. Honors **singular `companyId` only**.
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+        - $ref: '#/components/parameters/PersonIds'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - $ref: '#/components/parameters/Aggregation'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/analytics/team-coordination:
+    get:
+      tags: ['Analytics:Team']
+      operationId: GetTeamCoordination
+      summary: Team coordination metrics for one company
+      description: Requires `companyId` — otherwise 400.
+      parameters:
+        - $ref: '#/components/parameters/CompanyIdRequired'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/post-performance:
+    get:
+      tags: ['Analytics:Team']
+      operationId: GetPostPerformance
+      summary: Per-post performance for a single person
+      description: Requires `personId` — otherwise 400. Does not honor `onlyReposts`.
+      parameters:
+        - $ref: '#/components/parameters/PersonIdRequired'
+        - $ref: '#/components/parameters/DateFrom'
+        - $ref: '#/components/parameters/DateTo'
+        - $ref: '#/components/parameters/IncludeReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/analytics/person-analysis:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonAnalysis
+      summary: Unified primary-vs-peers analysis bundle
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/person-benchmark:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonBenchmark
+      summary: Primary-vs-peers benchmark metrics
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/person-cadence:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonCadence
+      summary: Primary-vs-peers cadence comparison
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/person-content-mix:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonContentMix
+      summary: Primary-vs-peers category mix
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/person-media-effectiveness:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonMediaEffectiveness
+      summary: Primary-vs-peers media-type performance
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/person-top-posts:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonTopPosts
+      summary: Top posts for primary vs peers
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+        - $ref: '#/components/parameters/LimitPersonTopPosts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/person-trends:
+    get:
+      tags: ['Analytics:Person']
+      operationId: GetPersonTrends
+      summary: Primary-vs-peers trend series
+      parameters:
+        - $ref: '#/components/parameters/PrimaryPersonId'
+        - $ref: '#/components/parameters/PeerPersonIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/competitive/best-time-to-post:
+    get:
+      tags: ['Analytics:Competitive']
+      operationId: GetCompetitiveBestTimeToPost
+      summary: Best time to post (primary vs competitors)
+      parameters:
+        - $ref: '#/components/parameters/PrimaryCompanyId'
+        - $ref: '#/components/parameters/CompetitorIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/competitive/content-gaps:
+    get:
+      tags: ['Analytics:Competitive']
+      operationId: GetCompetitiveContentGaps
+      summary: Content gaps vs competitors
+      parameters:
+        - $ref: '#/components/parameters/PrimaryCompanyId'
+        - $ref: '#/components/parameters/CompetitorIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/competitive/engagement-rates:
+    get:
+      tags: ['Analytics:Competitive']
+      operationId: GetCompetitiveEngagementRates
+      summary: Engagement rates (primary vs competitors)
+      parameters:
+        - $ref: '#/components/parameters/PrimaryCompanyId'
+        - $ref: '#/components/parameters/CompetitorIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/competitive/frequency-velocity:
+    get:
+      tags: ['Analytics:Competitive']
+      operationId: GetCompetitiveFrequencyVelocity
+      summary: Posting frequency / velocity vs competitors
+      parameters:
+        - $ref: '#/components/parameters/PrimaryCompanyId'
+        - $ref: '#/components/parameters/CompetitorIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/competitive/share-of-voice:
+    get:
+      tags: ['Analytics:Competitive']
+      operationId: GetCompetitiveShareOfVoice
+      summary: Share of voice vs competitors
+      parameters:
+        - $ref: '#/components/parameters/PrimaryCompanyId'
+        - $ref: '#/components/parameters/CompetitorIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/analytics/competitive/team-coordination-boost:
+    get:
+      tags: ['Analytics:Competitive']
+      operationId: GetCompetitiveTeamCoordinationBoost
+      summary: Team coordination boost vs competitors
+      description: |
+        `teamMemberOverrides` is a JSON-encoded `Record<string, string[]>`
+        (companyId → personIds). Invalid JSON yields 400.
+      parameters:
+        - $ref: '#/components/parameters/PrimaryCompanyId'
+        - $ref: '#/components/parameters/CompetitorIds'
+        - $ref: '#/components/parameters/IncludeReposts'
+        - $ref: '#/components/parameters/OnlyReposts'
+        - $ref: '#/components/parameters/TeamMemberOverrides'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: API_SECRET_TOKEN issued by the backend operator.
+
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      description: UUID of the resource.
+      schema:
+        type: string
+        format: uuid
+
+    CompanyIds:
+      name: companyIds
+      in: query
+      required: false
+      description: Comma-separated company UUIDs. Wins over singular `companyId`.
+      schema:
+        type: string
+
+    CompanyId:
+      name: companyId
+      in: query
+      required: false
+      description: Single company UUID. Loses to `companyIds` when both are present.
+      schema:
+        type: string
+        format: uuid
+
+    CompanyIdRequired:
+      name: companyId
+      in: query
+      required: true
+      description: Single company UUID. Required for this endpoint.
+      schema:
+        type: string
+        format: uuid
+
+    PersonIds:
+      name: personIds
+      in: query
+      required: false
+      description: Comma-separated person UUIDs. Wins over singular `personId`.
+      schema:
+        type: string
+
+    PersonId:
+      name: personId
+      in: query
+      required: false
+      description: Single person UUID. Loses to `personIds` when both are present.
+      schema:
+        type: string
+        format: uuid
+
+    PersonIdRequired:
+      name: personId
+      in: query
+      required: true
+      description: Single person UUID. Required for this endpoint.
+      schema:
+        type: string
+        format: uuid
+
+    PrimaryPersonId:
+      name: primaryPersonId
+      in: query
+      required: true
+      description: UUID of the primary person being analyzed.
+      schema:
+        type: string
+        format: uuid
+
+    PeerPersonIds:
+      name: peerPersonIds
+      in: query
+      required: true
+      description: Comma-separated peer person UUIDs (at least one).
+      schema:
+        type: string
+
+    PrimaryCompanyId:
+      name: primaryCompanyId
+      in: query
+      required: true
+      description: UUID of the primary company for competitive comparison.
+      schema:
+        type: string
+        format: uuid
+
+    CompetitorIds:
+      name: competitorIds
+      in: query
+      required: true
+      description: Comma-separated competitor company UUIDs.
+      schema:
+        type: string
+
+    DateFrom:
+      name: dateFrom
+      in: query
+      required: false
+      description: Inclusive lower bound on `post_date` (ISO `YYYY-MM-DD`).
+      schema:
+        type: string
+        format: date
+
+    DateTo:
+      name: dateTo
+      in: query
+      required: false
+      description: Inclusive upper bound on `post_date` (ISO `YYYY-MM-DD`).
+      schema:
+        type: string
+        format: date
+
+    Timezone:
+      name: timezone
+      in: query
+      required: false
+      description: IANA timezone for hour / day bucketing. Defaults to `UTC`.
+      schema:
+        type: string
+        default: UTC
+
+    Aggregation:
+      name: aggregation
+      in: query
+      required: false
+      description: |
+        Time-bucket aggregation. Per-endpoint defaults: `daily` for
+        category-over-time and media-type-over-time; `monthly` for
+        company-trends and team-performance.
+      schema:
+        type: string
+        enum: [daily, weekly, monthly, quarterly]
+
+    Category:
+      name: category
+      in: query
+      required: false
+      description: LinkedIn post category (filters `posts.category`).
+      schema:
+        type: string
+        enum:
+          - hiring
+          - personal_story
+          - company_update
+          - customer_highlight
+          - product_update
+          - industry_insight
+          - celebratory
+          - event
+          - meme
+
+    MediaType:
+      name: mediaType
+      in: query
+      required: false
+      description: LinkedIn media type.
+      schema:
+        type: string
+        enum:
+          - text_only
+          - image
+          - video
+          - carousel
+          - document
+          - poll
+          - other
+
+    Source:
+      name: source
+      in: query
+      required: false
+      description: |
+        Restrict to company-authored or person-authored posts. Ignored when
+        `personIds` is present. `company-trends` defaults this to `company`.
+      schema:
+        type: string
+        enum: [company, people]
+
+    IncludeReposts:
+      name: includeReposts
+      in: query
+      required: false
+      description: Include repost rows. Defaults to `true`. Pass `false` to exclude.
+      schema:
+        type: boolean
+        default: true
+
+    OnlyReposts:
+      name: onlyReposts
+      in: query
+      required: false
+      description: Restrict to repost rows only. Wins over `includeReposts=false`.
+      schema:
+        type: boolean
+        default: false
+
+    IncludeReshares:
+      name: includeReshares
+      in: query
+      required: false
+      description: |
+        Augment `/api/posts` results with reshare-pointer rows. Automatically
+        enabled when `onlyReposts=true`. Only honored by `/api/posts`.
+      schema:
+        type: boolean
+
+    Granular:
+      name: granular
+      in: query
+      required: false
+      description: Granular breakdown switch for media-type-performance.
+      schema:
+        type: boolean
+        default: false
+
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size for `/api/posts` (1–1000, default 100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 100
+
+    LimitPersonTopPosts:
+      name: limit
+      in: query
+      required: false
+      description: Page size for `person-top-posts` (default 20, max 100).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Pagination offset.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+    TeamMemberOverrides:
+      name: teamMemberOverrides
+      in: query
+      required: false
+      description: |
+        JSON-encoded `Record<string, string[]>` mapping companyId to a list of
+        personIds, overriding the default team membership for this analysis.
+        Invalid JSON → 400.
+      schema:
+        type: string
+
+    DayOfWeek:
+      name: dayOfWeek
+      in: query
+      required: false
+      description: |
+        Filter `/api/posts` by day-of-week (`0`=Sunday … `6`=Saturday). Activates
+        a post-fetch JS filter (paged in-memory). Combine with `timezone`.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 6
+
+    IsClassified:
+      name: isClassified
+      in: query
+      required: false
+      description: Filter `/api/posts` by `is_classified`.
+      schema:
+        type: boolean
+
+    SortBy:
+      name: sortBy
+      in: query
+      required: false
+      description: Sort column for `/api/posts`. Unknown values fall back to `post_date`.
+      schema:
+        type: string
+        enum: [post_date, like_count, comment_count, share_count]
+        default: post_date
+
+    SortDir:
+      name: sortDir
+      in: query
+      required: false
+      description: Sort direction for `/api/posts`.
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: desc
+
+  responses:
+    BadRequest:
+      description: Missing or invalid required parameter.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Unauthorized:
+      description: Missing or invalid auth header.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Provided token did not match `API_SECRET_TOKEN`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Resource not found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    Company:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    Person:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    Post:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    PostListResponse:
+      type: object
+      additionalProperties: true
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Post' }
+        total:
+          type: integer
+          nullable: true
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    SummaryStatsResult:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    CadenceHourlyResult:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    CadenceDayOfWeekResult:
+      type: object
+      additionalProperties: true
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              day:
+                type: integer
+              dayName:
+                type: string
+              count:
+                type: integer
+
+    CadenceMonthlyResult:
+      type: object
+      additionalProperties: true
+      properties:
+        months:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              month:
+                type: string
+              count:
+                type: integer
+
+    CategoryBreakdownResult:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    CategoryOverTimeResult:
+      type: object
+      additionalProperties: true
+      description: Permissive shell — refine from live captures.
+
+    CategoryPerformanceRow:
+      type: object
+      description: |
+        One row per category. Source-of-truth:
+        `src/services/analytics/categories.service.ts:48-66`.
+      properties:
+        category:
+          type: string
+        label:
+          type: string
+        color:
+          type: string
+        avgLikes:
+          type: number
+        medianLikes:
+          type: number
+        avgComments:
+          type: number
+        avgShares:
+          type: number
+        avgEngagement:
+          type: number
+        totalPosts:
+          type: integer
+        avgLikesPerFollower:
+          type: number
+        robustAvgLikes:
+          type: number
+          nullable: true
+        robustAvgEngagement:
+          type: number
+          nullable: true
+        medianEngagement:
+          type: number
+          nullable: true
+      required:
+        - category
+        - label
+        - color
+        - avgLikes
+        - medianLikes
+        - avgComments
+        - avgShares
+        - avgEngagement
+        - totalPosts
+        - avgLikesPerFollower
+
+    CategoryPerformanceResult:
+      type: object
+      properties:
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryPerformanceRow' }
+      required: [categories]
